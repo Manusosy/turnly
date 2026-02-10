@@ -1,0 +1,477 @@
+Digital Chama Platform (MVP)
+1. Purpose of the System
+This platform is a digital rotational savings and group contribution system designed to enable
+individuals to form or join chamas, contribute money via mobile money channels, and receive structured
+payouts based on transparent, predefined rules.
+The system does not invest funds, does not promise returns, and does not own user money. It provides
+technology, rules, tracking, and automation to help groups manage contributions safely and
+transparently.
+2. High-Level Architecture (Python-Based)
+Core Stack
+Backend: Python (Django or FastAPI)
+Database: PostgreSQL
+Background Jobs: Celery / Redis
+Payments: M-Pesa, Airtel Money (Paybill/Till + APIs)
+Auth & Security: JWT + Role-based access
+Key Services
+User Service
+Chama (Group) Service
+Contribution & Ledger Service
+Payment Integration Service
+Payout Engine
+Compliance & Risk Engine
+Notification Service
+Each service operates independently but communicates through clearly defined APIs.
+3. User Roles
+3.1 Member
+Joins one or more chamas
+Makes contributions
+Receives payouts
+Can leave a chama (subject to rules)
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+1
+3.2 Chama Admin (Group Owner)
+Creates and manages a chama
+Invites members
+Approves or removes members
+Triggers certain group actions (pause, resume, vote-based decisions)
+3.3 Platform Admin (Internal)
+Monitors system health
+Flags suspicious activity
+Approves high-risk payouts
+Manages compliance rules
+4. User Onboarding Flow
+Step 1: Account Creation
+Phone number registration
+OTP verification
+Basic profile creation
+Step 2: Identity Trust Level
+MVP: Phone number + name
+Upgrade path: ID upload, selfie verification
+Each user is assigned a Trust Level that affects: - Contribution limits - Number of chamas allowed - Payout
+size
+5. Chama Creation & Configuration
+Chama Setup Parameters (Locked Once Active)
+Chama name & description
+Contribution amount
+Contribution frequency (daily / weekly / monthly)
+Maximum members
+Duration (number of cycles)
+Payout method
+Penalty rules
+Default handling rules
+Once the chama starts, core financial rules cannot be edited.
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+2
+6. Member Onboarding to a Chama
+Invitation Logic
+Invite link or phone-based invite
+Invite expires after defined time
+Join Conditions
+Must meet trust level
+Must accept chama rules
+Must make first contribution (if required)
+Members are marked as Pending → Active only after first successful payment.
+7. Contribution System Logic
+Payment Flow
+Member initiates payment via app
+Redirect to M-Pesa/Airtel STK push
+Payment confirmation webhook received
+Ledger updated
+Contribution marked as completed
+Ledger Rules
+Every transaction is immutable
+Contributions are tagged by:
+User
+Chama
+Cycle
+No deletion allowed
+8. Payout Engine (Critical Component)
+Payout Order Types (MVP)
+Randomized Order (locked at start)
+Fixed Order (admin-defined)
+Payout Conditions
+All required contributions for the cycle must be met
+No unresolved defaults
+•
+•
+•
+•
+•
+1.
+2.
+3.
+4.
+5.
+•
+•
+•
+•
+•
+•
+1.
+2.
+•
+•
+3
+Platform admin override (if flagged)
+Payout Execution
+Funds released from trust account
+Sent to member’s mobile money
+Payout recorded in ledger
+9. Default, Removal & Penalty Logic
+Missed Contribution Handling
+Grace period (configurable)
+Automated reminders
+Late fee applied
+Default Rules
+Member flagged after X missed payments
+Default status prevents payout
+Removal Logic
+Automatic removal if threshold exceeded
+Admin-triggered removal (logged)
+Removed members:
+Lose payout eligibility
+May receive partial refund (rule-based)
+All removals are irreversible and auditable.
+10. Pause & Emergency Controls
+Chama Pause
+Triggered by:
+Majority vote
+Admin action
+System risk detection
+Effects of Pause
+Contributions halted
+Payouts frozen
+Ledger remains intact
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+4
+Resume Conditions
+All outstanding issues resolved
+Admin + system approval
+11. Risk & Compliance Engine (MVP Level)
+Automated Checks
+Duplicate accounts
+Payment pattern anomalies
+Rapid join/exit behavior
+System Actions
+Soft freeze (limited actions)
+Hard freeze (no payouts)
+Escalation to platform admin
+12. Notifications System
+Contribution reminders
+Missed payment alerts
+Payout confirmations
+Chama status changes
+Channels: - SMS - In-app notifications
+13. Admin Dashboard (Internal)
+Key Views
+Active chamas overview
+Contribution flow monitoring
+Flagged accounts
+Pending payouts
+Controls
+Freeze/unfreeze chamas
+Approve exceptional payouts
+Adjust risk thresholds
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+5
+14. Non-Goals for MVP
+No loans
+No interest-bearing products
+No investments
+No crypto/blockchain
+These are future extensions.
+15. Design Philosophy
+Rules over trust
+Automation over negotiation
+Transparency over flexibility
+Auditability over speed
+This system must behave predictably, even when users do not.
+16. Summary
+This MVP delivers a regulator-aware, scalable, Python-powered digital chama platform that: -
+Automates group savings - Enforces discipline - Protects user funds - Generates sustainable platform
+revenue
+It is designed to scale into financial infrastructure, not a one-off app.
+17. Member State Machine (Core Behavioral Logic)
+The platform treats every member as a stateful entity. All permissions, payouts, and penalties are derived
+strictly from the member’s current state.
+Member States
+Invited
+User has received an invite but has not joined
+No financial actions allowed
+Pending
+User has accepted invite
+Has not made first required contribution
+•
+•
+•
+•
+•
+•
+•
+•
+1.
+2.
+3.
+4.
+5.
+6.
+6
+Cannot receive payouts
+Active
+Member is compliant
+Can contribute
+Eligible for payout when turn arrives
+Late
+Member has missed a contribution
+Grace period is active
+Payout eligibility temporarily suspended
+Defaulted
+Grace period expired
+Member has missed required number of contributions
+Automatically blocked from payouts
+Removed
+Member permanently removed by system or admin
+No further contributions accepted
+Payout eligibility revoked
+Completed
+Member has successfully received payout
+May continue contributing (if rules require)
+Locked from future payouts in the same chama
+Allowed State Transitions
+Invited → Pending (invite accepted)
+Pending → Active (first contribution confirmed)
+Active → Late (missed contribution)
+Late → Active (late contribution resolved)
+Late → Defaulted (grace period expired)
+Defaulted → Removed (automatic or admin action)
+Active → Completed (payout received)
+No backward transitions are allowed once a member reaches Completed or Removed.
+7.
+8.
+9.
+10.
+11.
+12.
+13.
+14.
+15.
+16.
+17.
+18.
+19.
+20.
+21.
+22.
+23.
+24.
+25.
+26.
+27.
+•
+•
+•
+•
+•
+•
+•
+7
+All transitions are logged and immutable.
+18. Payout Engine (System Heart)
+The Payout Engine is an event-driven service responsible for determining who gets paid, when, and under
+what conditions.
+It never decides arbitrarily. It evaluates rules, states, and ledger data.
+18.1 Payout Preconditions
+A payout cycle can only execute if ALL conditions are true:
+Chama state = Active
+Contribution window for the cycle is closed
+No unresolved defaults
+Payout recipient state = Active
+Ledger balance equals expected pool amount
+No active risk flags
+If any condition fails → payout is deferred automatically.
+18.2 Payout Order Determination
+Payout order is computed once at chama activation and stored immutably.
+Supported MVP Algorithms
+A. Randomized Order
+All eligible members are shuffled using a secure random seed
+Order is locked and visible to all members
+Cannot be altered
+B. Fixed Order
+Defined by chama admin during setup
+Locked at activation
+The system never recomputes payout order mid-cycle.
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+8
+18.3 Payout Selection Logic (Per Cycle)
+For each payout cycle:
+Fetch next member in payout order
+Validate member state = Active
+Validate member has not received payout
+Validate no unresolved penalties
+If validation fails: - Member is skipped - Skip reason is logged - Payout is deferred or escalated
+18.4 Payout Execution Flow
+Payout Engine emits payout request
+Platform Admin approval required (MVP safety)
+Funds released from trust account
+Mobile money payout initiated
+Webhook confirmation received
+Ledger updated
+Member state updated to Completed
+If payout fails: - System retries - If retries exhausted → payout frozen
+19. Edge Case Handling
+19.1 Member Removed Before Turn
+Member marked as Removed
+Payout skipped permanently
+Pool redistributed across remaining cycles OR refunded (rule-based)
+19.2 Member Defaults After Turn Assigned
+Payout eligibility revoked
+Order preserved
+No reassignment without system rule
+19.3 Admin Abuse Prevention
+Admin actions require logging
+High-risk actions require platform admin approval
+1.
+2.
+3.
+4.
+1.
+2.
+3.
+4.
+5.
+6.
+7.
+•
+•
+•
+•
+•
+•
+•
+•
+9
+20. Chama State Machine (Linked to Payouts)
+Chama States
+Draft
+Active
+Paused
+Frozen
+Completed
+State Logic
+Draft → Active (first contribution confirmed)
+Active → Paused (vote, admin, or system trigger)
+Paused → Active (issue resolved)
+Active → Frozen (risk/compliance issue)
+Active → Completed (final payout executed)
+No payouts occur unless chama = Active.
+21. Why This Design Matters
+Deterministic behavior (no surprises)
+Legal defensibility
+Easy debugging
+Predictable scaling
+This architecture allows the platform to scale to thousands of chamas without collapsing under human
+behavior.
+22. Implementation Note (Python)
+Each state machine should be implemented as: - Enum-based states - Explicit transition functions - Guard
+clauses enforcing rules
+Business logic must live outside controllers and be fully testable.
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+•
+10
