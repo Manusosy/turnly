@@ -2,13 +2,13 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuLabel, 
-  DropdownMenuSeparator, 
-  DropdownMenuTrigger 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { LayoutDashboard, LogOut, User, PlusCircle, CreditCard } from "lucide-react";
 
@@ -32,13 +32,22 @@ export function Navigation() {
 
             <div className="hidden md:flex items-center gap-1">
               <Link href="/">
-                <Button 
-                  variant={location === "/" ? "secondary" : "ghost"} 
+                <Button
+                  variant={location === "/" ? "secondary" : "ghost"}
                   size="sm"
                   className="gap-2 cursor-pointer"
                 >
                   <LayoutDashboard className="h-4 w-4" />
                   Dashboard
+                </Button>
+              </Link>
+              <Link href="/how-it-works">
+                <Button
+                  variant={location === "/how-it-works" ? "secondary" : "ghost"}
+                  size="sm"
+                  className="gap-2 cursor-pointer"
+                >
+                  How it works
                 </Button>
               </Link>
             </div>
@@ -72,7 +81,7 @@ export function Navigation() {
                   </DropdownMenuItem>
                 </Link>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   className="text-destructive focus:text-destructive cursor-pointer"
                   onClick={() => logout()}
                 >

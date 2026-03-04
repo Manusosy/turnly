@@ -81,6 +81,11 @@ export default {
           busy: "rgb(239 68 68)",
           offline: "rgb(156 163 175)",
         },
+        turnly: {
+          light: "#ebfaeb",
+          DEFAULT: "#35a839",
+          dark: "#0a290d",
+        },
       },
       fontFamily: {
         sans: ["var(--font-sans)"],

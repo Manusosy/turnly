@@ -18,7 +18,7 @@ const formSchema = insertChamaSchema.omit({ ownerId: true }).extend({
   durationCycles: z.coerce.number().min(1, "Must last at least 1 cycle"),
 });
 
-export function CreateChamaDialog() {
+export function CreateChamaDialog({ trigger }: { trigger?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const createChama = useCreateChama();
@@ -50,9 +50,11 @@ export function CreateChamaDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 shadow-lg shadow-primary/20 hover:shadow-primary/30">
-          <Plus className="h-4 w-4" /> Create New Chama
-        </Button>
+        {trigger ? trigger : (
+          <Button className="gap-2 shadow-lg shadow-primary/20 hover:shadow-primary/30">
+            <Plus className="h-4 w-4" /> Create New Chama
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>

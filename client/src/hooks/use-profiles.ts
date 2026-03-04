@@ -1,14 +1,22 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, type InsertProfile } from "@shared/routes";
+import { supabase } from "@/lib/supabase";
+import type { Profile, InsertProfile } from "@shared/schema";
 
 export function useProfile() {
   return useQuery({
-    queryKey: [api.profiles.get.path],
+    queryKey: ["profile"],
     queryFn: async () => {
-      const res = await fetch(api.profiles.get.path, { credentials: "include" });
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error("Failed to fetch profile");
-      return api.profiles.get.responses[200].parse(await res.json());
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data as Profile | null;
     },
   });
 }
@@ -17,23 +25,38 @@ export function useCreateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (data: Omit<InsertProfile, "userId">) => {
-      const res = await fetch(api.profiles.update.path, {
-        method: api.profiles.update.method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-        credentials: "include",
-      });
-      if (!res.ok) {
-        if (res.status === 400) {
-          const error = api.profiles.update.responses[400].parse(await res.json());
-          throw new Error(error.message);
-        }
-        throw new Error("Failed to create profile");
-      }
-      return api.profiles.update.responses[200].parse(await res.json());
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const { data: profile, error } = await supabase
+        .from("profiles")
+        .upsert({
+          ...data,
+          user_id: user.id,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      return profile as Profile;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [api.profiles.get.path] });
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
+    },
+  });
+}
+
+export function useProfiles() {
+  return useQuery({
+    queryKey: ["profiles"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      return data as Profile[];
     },
   });
 }

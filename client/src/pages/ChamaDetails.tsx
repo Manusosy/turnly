@@ -14,6 +14,13 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Loader2, DollarSign, Users, Calendar, ArrowRight, Share2, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
+import { RotationBoard } from "@/components/RotationBoard";
+import { MemberWithUser } from "@shared/schema";
+import { InviteMemberDialog } from "@/components/InviteMemberDialog";
+import { ChamaControls } from "@/components/ChamaControls";
+import { ContributionReceiptDialog } from "@/components/ContributionReceiptDialog";
+import { MemberRoleManager } from "@/components/MemberRoleManager";
+import { InviteLinkGenerator } from "@/components/InviteLinkGenerator";
 
 export default function ChamaDetails() {
   const { id } = useParams();
@@ -24,9 +31,11 @@ export default function ChamaDetails() {
   const joinChama = useJoinChama();
   const contribute = useContribute();
   const { toast } = useToast();
-  
+
   const [payAmount, setPayAmount] = useState<string>("");
   const [isPayDialogOpen, setIsPayDialogOpen] = useState(false);
+  const [isReceiptDialogOpen, setIsReceiptDialogOpen] = useState(false);
+  const [lastContribution, setLastContribution] = useState<any>(null);
 
   if (isLoading) {
     return <div className="container p-8"><Skeleton className="h-64 w-full rounded-2xl" /></div>;
@@ -38,6 +47,9 @@ export default function ChamaDetails() {
 
   const isMember = chama.members.some(m => m.user.id === user?.id);
   const isOwner = chama.ownerId === user?.id;
+  const currentMember = chama.members.find(m => m.user.id === user?.id);
+  const isChairperson = currentMember?.role === 'chairperson';
+  const isTreasurer = currentMember?.role === 'treasurer';
 
   async function handleJoin() {
     try {
@@ -53,16 +65,23 @@ export default function ChamaDetails() {
       toast({ title: "Phone Required", description: "Please update your profile with a phone number first.", variant: "destructive" });
       return;
     }
-    
+
     try {
       const amount = payAmount ? parseInt(payAmount) : chama?.amount || 0;
-      await contribute.mutateAsync({ 
-        chamaId, 
-        amount, 
-        phoneNumber: profile.phoneNumber 
+      const result = await contribute.mutateAsync({
+        chamaId,
+        amount,
+        phoneNumber: profile.phoneNumber
       });
+
       toast({ title: "Success", description: "Payment request sent to your phone (STK Push simulated)." });
       setIsPayDialogOpen(false);
+
+      // Show receipt dialog
+      if (result.contribution) {
+        setLastContribution(result.contribution);
+        setIsReceiptDialogOpen(true);
+      }
     } catch (err) {
       toast({ title: "Payment Failed", description: (err as Error).message, variant: "destructive" });
     }
@@ -74,7 +93,7 @@ export default function ChamaDetails() {
       <div className="relative overflow-hidden rounded-3xl bg-primary text-primary-foreground p-8 md:p-12 shadow-2xl shadow-primary/20">
         <div className="absolute top-0 right-0 -mt-16 -mr-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
         <div className="absolute bottom-0 left-0 -mb-16 -ml-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
-        
+
         <div className="relative z-10 flex flex-col md:flex-row justify-between gap-6">
           <div className="space-y-4 max-w-2xl">
             <div className="flex items-center gap-3">
@@ -91,7 +110,7 @@ export default function ChamaDetails() {
             <p className="text-primary-foreground/80 text-lg leading-relaxed max-w-xl">
               {chama.description}
             </p>
-            
+
             <div className="flex flex-wrap gap-6 pt-4 text-sm font-medium text-primary-foreground/90">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-lg bg-white/10">
@@ -141,15 +160,15 @@ export default function ChamaDetails() {
                   <div className="py-4 space-y-4">
                     <div className="space-y-2">
                       <label className="text-sm font-medium">Amount (KES)</label>
-                      <Input 
-                        type="number" 
+                      <Input
+                        type="number"
                         defaultValue={chama.amount}
                         onChange={(e) => setPayAmount(e.target.value)}
                         placeholder={String(chama.amount)}
                       />
                     </div>
-                    <Button 
-                      className="w-full" 
+                    <Button
+                      className="w-full"
                       onClick={handleContribute}
                       disabled={contribute.isPending}
                     >
@@ -160,42 +179,64 @@ export default function ChamaDetails() {
                 </DialogContent>
               </Dialog>
             ) : (
-              <Button 
-                size="lg" 
-                className="w-full bg-white text-primary hover:bg-white/90 shadow-lg font-bold text-lg h-14"
-                onClick={handleJoin}
-                disabled={joinChama.isPending || chama.members.length >= chama.maxMembers}
-              >
-                {joinChama.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Join Chama"}
-              </Button>
+              <>
+                <Button
+                  size="lg"
+                  className="w-full bg-white text-primary hover:bg-white/90 shadow-lg font-bold text-lg h-14"
+                  onClick={handleJoin}
+                  disabled={joinChama.isPending || chama.members.length >= chama.maxMembers}
+                >
+                  {joinChama.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Join Chama"}
+                </Button>
+                <InviteMemberDialog chamaId={chama.id} chamaName={chama.name} />
+              </>
             )}
-            <Button variant="outline" className="w-full border-white/30 text-white hover:bg-white/10">
-              <Share2 className="mr-2 h-4 w-4" /> Share Invite
+            <Button variant="ghost" className="w-full text-white hover:bg-white/10">
+              <Share2 className="mr-2 h-4 w-4" /> Copy Link
             </Button>
           </div>
         </div>
       </div>
 
+      {/* Chama Controls - Admin & Owner */}
+      {(isOwner || user?.role === 'admin') && (
+        <ChamaControls
+          chamaId={chama.id}
+          chamaName={chama.name}
+          currentStatus={chama.status}
+          isAdmin={user?.role === 'admin'}
+          userId={user?.id || ''}
+        />
+      )}
+
       <Tabs defaultValue="members" className="w-full">
         <TabsList className="w-full justify-start h-12 bg-transparent border-b rounded-none px-0 gap-8">
-          <TabsTrigger 
-            value="members" 
+          <TabsTrigger
+            value="members"
             className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 pb-3 text-base"
           >
             Members ({chama.members.length})
           </TabsTrigger>
-          <TabsTrigger 
-            value="payouts" 
+          <TabsTrigger
+            value="payouts"
             className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 pb-3 text-base"
           >
             Payout Schedule
           </TabsTrigger>
-          <TabsTrigger 
-            value="activity" 
+          <TabsTrigger
+            value="activity"
             className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 pb-3 text-base"
           >
             Activity Log
           </TabsTrigger>
+          {isChairperson && (
+            <TabsTrigger
+              value="manage"
+              className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 pb-3 text-base"
+            >
+              Manage
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="members" className="pt-6">
@@ -234,40 +275,11 @@ export default function ChamaDetails() {
         </TabsContent>
 
         <TabsContent value="payouts" className="pt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Payout Rotation</CardTitle>
-              <CardDescription>
-                {chama.payoutMethod === 'random' ? 'Order is assigned randomly at start.' : 'Fixed schedule order.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {chama.members.length === 0 ? (
-                  <p className="text-muted-foreground py-8 text-center">No members yet.</p>
-                ) : (
-                  chama.members
-                    .sort((a, b) => (a.payoutOrder || 999) - (b.payoutOrder || 999))
-                    .map((member, idx) => (
-                      <div key={member.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                        <div className="flex items-center gap-4">
-                          <div className="h-8 w-8 rounded-full bg-background border flex items-center justify-center font-bold text-sm text-muted-foreground">
-                            {member.payoutOrder || idx + 1}
-                          </div>
-                          <div>
-                            <p className="font-medium">{member.user.firstName} {member.user.lastName}</p>
-                            <p className="text-xs text-muted-foreground">Estimated: {format(new Date(), 'MMM yyyy')}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center text-sm font-medium text-emerald-600">
-                          KES {(chama.amount * chama.members.length).toLocaleString()}
-                        </div>
-                      </div>
-                    ))
-                )}
-              </div>
-            </CardContent>
-          </Card>
+          <RotationBoard
+            members={chama.members as any}
+            currentCycle={1}
+            rotationMethod={chama.payoutMethod}
+          />
         </TabsContent>
 
         <TabsContent value="activity" className="pt-6">
@@ -283,7 +295,40 @@ export default function ChamaDetails() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Management Tab - Chairperson Only */}
+        {isChairperson && (
+          <TabsContent value="manage" className="pt-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <MemberRoleManager
+                chamaId={chama.id}
+                members={chama.members as any}
+                currentUserId={user?.id || ''}
+                isChairperson={isChairperson}
+                onRoleUpdated={() => window.location.reload()}
+              />
+              <InviteLinkGenerator
+                chamaId={chama.id}
+                chamaName={chama.name}
+                currentMemberCount={chama.members.length}
+                maxMembers={chama.maxMembers}
+                isChairperson={isChairperson}
+                isPublic={false}
+                onSettingsUpdated={() => window.location.reload()}
+              />
+            </div>
+          </TabsContent>
+        )}
       </Tabs>
+
+      {/* Contribution Receipt Dialog */}
+      {lastContribution && (
+        <ContributionReceiptDialog
+          open={isReceiptDialogOpen}
+          onOpenChange={setIsReceiptDialogOpen}
+          contribution={lastContribution}
+        />
+      )}
     </div>
   );
 }
